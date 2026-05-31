@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Akıllı Bütçe Planlayıcı</title>
+    <!-- İkonlar için FontAwesome Kütüphanesi -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        /* --- CSS TASARIM ALANI --- */
+        :root {
+            --bg: #f4f6f9;
+            --text: #333;
+            --primary: #4361ee;
+            --success: #2ec4b6;
+            --danger: #e63946;
+            --card-bg: #ffffff;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .app-container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        h1 { 
+            text-align: center; 
+            color: var(--primary); 
+            margin-bottom: 30px; 
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+
+        .card h3 { margin: 0 0 10px 0; color: #666; font-size: 1rem; }
+        .card p { margin: 0; font-size: 1.8rem; font-weight: bold; }
+
+        .balance-card { border-top: 5px solid var(--primary); }
+        .income-card { border-top: 5px solid var(--success); color: var(--success); }
+        .expense-card { border-top: 5px solid var(--danger); color: var(--danger); }
+
+        .alert {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+            font-weight: 500;
+            text-align: center;
+        }
+        .alert.warning { background-color: #ffe3e3; color: var(--danger); border: 1px solid #ffb3b3; }
+        .alert.info { background-color: #e3f2fd; color: var(--primary); border: 1px solid #90caf9; }
+        .hidden { display: none; }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .main-content { grid-template-columns: 1fr; }
+        }
+
+        .form-section, .history-section {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 600; }
+        
+        input, select {
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 1rem;
+        }
+
+        .btn-submit {
+            width: 100%;
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        .btn-submit:hover { background: #304ece; }
+
+        .list { 
+            list-style: none; 
+            padding: 0; 
+            margin: 0; 
+            max-height: 350px; 
+            overflow-y: auto; 
+        }
+        
+        .list-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            background: #fbfbfb;
+        }
+
+        .list-item.income-type { border-left: 5px solid var(--success); }
+        .list-item.expense-type { border-left: 5px solid var(--danger); }
+
+        .delete-btn {
+            background: none;
+            border: none;
+            color: #aaa;
+            cursor: pointer;
+            font-size: 1.1rem;
+            margin-left: 10px;
+        }
+        .delete-btn:hover { color: var(--danger); }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <h1><i class="fas fa-wallet"></i> Akıllı Bütçe Planlayıcı</h1>
+        
+        <!-- Özet Kartları -->
+        <div class="summary-grid">
+            <div class="card balance-card">
+                <h3>Net Bakiye</h3>
+                <p id="total-balance">0.00 ₺</p>
+            </div>
+            <div class="card income-card">
+                <h3>Toplam Gelir</h3>
+                <p id="total-income">0.00 ₺</p>
+            </div>
+            <div class="card expense-card">
+                <h3>Toplam Gider</h3>
+                <p id="total-expense">0.00 ₺</p>
+            </div>
+        </div>
+
+        <!-- Akıllı Durum Uyarısı -->
+        <div id="status-alert" class="alert hidden"></div>
+
+        <!-- İçerik Alanı -->
+        <div class="main-content">
+            <!-- Form Alanı -->
+            <section class="form-section">
+                <h2>Yeni İşlem Ekle</h2>
+                <form id="finance-form">
+                    <div class="form-group">
+                        <label for="desc">Açıklama</label>
+                        <input type="text" id="desc" placeholder="Örn: Maaş, Market, Kira..." required>
+                    </div>
+                    <div class="form-group">
+                        <label for="amount">Tutar (₺)</label>
+                        <input type="number" id="amount" placeholder="0.00" min="0.01" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="type">İşlem Türü</label>
+                        <select id="type">
+                            <option value="income">Gelir (+)</option>
+                            <option value="expense">Gider (-)</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn-submit">İşlemi Kaydet</button>
+                </form>
+            </section>
+
+            <!-- Geçmiş Listesi -->
+            <section class="history-section">
+                <h2>İşlem Geçmişi</h2>
+                <ul id="transaction-list" class="list">
+                    <!-- Dinamik işlemler buraya eklenecek -->
+                </ul>
+            </section>
+        </div>
+    </div>
+
+    <!-- --- JAVASCRIPT MOTORU --- -->
+    <script>
+        // 1. Veri Durumu (State)
+        let transactions = [];
+
+        // 2. DOM Elemanlarını Seçme
+        const form = document.getElementById('finance-form');
+        const descInput = document.getElementById('desc');
+        const amountInput = document.getElementById('amount');
+        const typeSelect = document.getElementById('type');
+        const transactionList = document.getElementById('transaction-list');
+
+        const totalBalanceEl = document.getElementById('total-balance');
+        const totalIncomeEl = document.getElementById('total-income');
+        const totalExpenseEl = document.getElementById('total-expense');
+        const statusAlert = document.getElementById('status-alert');
+
+        // 3. Form Gönderim Takibi
+        form.addEventListener('submit', (e) => {
+            e.preventDefault(); // Sayfanın otomatik yenilenmesini önler
+
+            const transaction = {
+                id: Date.now(), // Benzersiz kimlik oluşturma
+                description: descInput.value.trim(),
+                amount: parseFloat(amountInput.value),
+                type: typeSelect.value
+            };
+
+            transactions.push(transaction);
+            
+            updateUI(); // Ekranı güncelle
+            form.reset(); // Giriş alanlarını temizle
+        });
+
+        // 4. Arayüz Güncelleme ve Matematiksel Hesaplamalar
+        function updateUI() {
+            // Önce listeyi temizle
+            transactionList.innerHTML = '';
+
+            let incomeSum = 0;
+            let expenseSum = 0;
+
+            // Diziyi dönerek DOM elementleri oluşturma
+            transactions.forEach(t => {
+                const li = document.createElement('li');
+                li.classList.add('list-item', `${t.type}-type`);
+
+                const sign = t.type === 'income' ? '+' : '-';
+                
+                li.innerHTML = `
+                    <span>${t.description}</span>
+                    <span>${sign}${t.amount.toFixed(2)} ₺ 
+                        <button class="delete-btn" onclick="deleteTransaction(${t.id})">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </span>
+                `;
+                transactionList.appendChild(li);
+
+                // Gelen türe göre toplama ekle
+                if (t.type === 'income') incomeSum += t.amount;
+                if (t.type === 'expense') expenseSum += t.amount;
+            });
+
+            const netBalance = incomeSum - expenseSum;
+
+            // Kartlardaki yazı alanlarını güncelleme
+            totalBalanceEl.textContent = `${netBalance.toFixed(2)} ₺`;
+            totalIncomeEl.textContent = `${incomeSum.toFixed(2)} ₺`;
+            totalExpenseEl.textContent = `${expenseSum.toFixed(2)} ₺`;
+
+            // Bakiye kontrolüne göre renk değişimi
+            if (netBalance < 0) {
+                totalBalanceEl.style.color = '#e63946'; // Tehlike rengi
+            } else {
+                totalBalanceEl.style.color = '#4361ee'; // Normal renk
+            }
+
+            // Durum analizi algoritmasını çalıştır
+            checkBudgetStatus(incomeSum, expenseSum, netBalance);
+        }
+
+        // 5. Akıllı Analiz Algoritması
+        function checkBudgetStatus(income, expense, balance) {
+            statusAlert.className = 'alert'; // Sınıfları temizle
+
+            if (balance < 0) {
+                statusAlert.classList.add('warning');
+                statusAlert.innerHTML = `<i class="fas fa-exclamation-triangle"></i> <strong>Kritik Durum:</strong> İçerideki bakiyeniz ekside! Acilen harcamaları kısın.`;
+            } else if (income > 0 && (expense / income) > 0.7) {
+                // Gelirin %70'inden fazlası harcandıysa uyarı tetikle
+                statusAlert.classList.add('warning');
+                statusAlert.innerHTML = `<i class="fas fa-coins"></i> <strong>Dikkat:</strong> Toplam gelirinizin %70'inden fazlasını harcadınız. Tasarruf moduna geçiş yapın!`;
+            } else if (balance > 0 && expense === 0) {
+                statusAlert.classList.add('info');
+                statusAlert.innerHTML = `<i class="fas fa-piggy-bank"></i> Harika! Henüz hiç gideriniz yok, birikim için iyi bir fırsat.`;
+            } else {
+                statusAlert.className = 'alert hidden'; // Koşul sağlanmıyorsa gizle
+            }
+        }
+
+        // 6. İşlem Silme Fonksiyonu
+        window.deleteTransaction = function(id) {
+            // Tıklanan ID dışındakileri filtreleyerek diziyi günceller
+            transactions = transactions.filter(t => t.id !== id);
+            updateUI();
+        }
+    </script>
+</body>
+</html>
